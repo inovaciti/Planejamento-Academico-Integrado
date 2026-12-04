@@ -23,6 +23,7 @@ import {
   type HTMLAttributes,
   type ReactNode,
 } from "react";
+import { createPortal } from "react-dom";
 import { motionAllowed } from "../fx/motion";
 import type { Course, CourseLayout, Status } from "../types";
 import {
@@ -700,18 +701,23 @@ export function CurriculumMap({
           )}
         </Droppable>
       </div>
-      <DragOverlay dropAnimation={null}>
-        {active && (
-          <div className="drag-preview">
-            <CourseCard
-              course={active}
-              selected={false}
-              related={false}
-              onSelect={() => undefined}
-            />
-          </div>
-        )}
-      </DragOverlay>
+      {/* No body: um ancestral animado (transform) desloca o card do cursor,
+          pois o overlay usa position: fixed. */}
+      {createPortal(
+        <DragOverlay dropAnimation={null}>
+          {active && (
+            <div className="drag-preview">
+              <CourseCard
+                course={active}
+                selected={false}
+                related={false}
+                onSelect={() => undefined}
+              />
+            </div>
+          )}
+        </DragOverlay>,
+        document.body,
+      )}
     </DndContext>
   );
 }
