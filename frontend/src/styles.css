@@ -463,7 +463,7 @@ button:not(.course-card):not(:disabled):hover {
     align-items: stretch;
     justify-content: center;
   }
-  .login-story .brand-lockup {
+  .login-layout > .brand-lockup {
     gap: 12px;
   }
   .brand-mark {
@@ -3240,6 +3240,10 @@ kbd {
   border-style: dashed;
   border-left-style: solid;
   background: transparent;
+}
+/* O brilho (soft-light) precisa de fundo; sobre transparente vira um clarão. */
+.course-card[data-gap]:hover {
+  background: linear-gradient(160deg, var(--surface), var(--card-bg));
 }
 .course-card[data-gap="late"] {
   --band: #cf861a;

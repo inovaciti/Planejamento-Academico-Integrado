@@ -175,7 +175,8 @@ export default function CinSymbol3D({
     <div className={`symbol-3d ${className}`} aria-hidden="true">
       <Canvas
         dpr={[1, 2]}
-        camera={{ position: [0, 0.2, 8.2], fov: 36 }}
+        // fov 57.8 = os 36° originais numa área 1,7x mais alta (ver theme-cin.css).
+        camera={{ position: [0, 0.2, 8.2], fov: 57.8 }}
         gl={{ antialias: true, alpha: true }}
         onCreated={({ gl }) => {
           gl.toneMapping = THREE.ACESFilmicToneMapping;

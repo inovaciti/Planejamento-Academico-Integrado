@@ -203,10 +203,10 @@ function Login({
   return (
     <main className="login-layout">
       <Aurora />
+      <div className="brand-lockup">
+        <BrandLockup size={46} tilt />
+      </div>
       <section className="login-story" aria-label="Sua trajetória acadêmica">
-        <div className="brand-lockup">
-          <BrandLockup size={46} tilt />
-        </div>
         <div className="login-hero">
           <Symbol3D className="login-symbol" />
           <div className="login-orbit" aria-hidden="true">
