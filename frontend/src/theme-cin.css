@@ -431,6 +431,14 @@ h2,
     justify-content: flex-end;
     min-height: calc(100dvh - 96px);
   }
+  /* O símbolo fica no meio do vão acima do texto, separado dele. */
+  .login-hero {
+    margin-block: auto;
+    top: 32px;
+  }
+  .login-headline {
+    margin-top: 32px;
+  }
   .login-headline {
     margin-left: calc(-8px - max(0px, 50vw - 660px) / 2);
   }
