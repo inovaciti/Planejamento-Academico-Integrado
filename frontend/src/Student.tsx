@@ -389,10 +389,15 @@ export function Student({
     setLastChange(null);
   }
   /** Simulação sem alternativa aberta: o primeiro arraste cria um rascunho. */
+  /** Alternativa criada a partir do mapa oficial: mantém a chave do mapa oficial. */
+  const keepMapKey = useRef<string | null>(null);
   async function ensureDraft() {
     if (draft) return { plan: draft, created: false };
     const count = (plans.data?.length ?? 0) + 1;
     const plan = await api.createPlan(`Rascunho ${count}`, nextTerm);
+    // A alternativa nova continua o mesmo mapa: sem remontar (e repetir a
+    // entrada de todos os cards), só o card movido desliza.
+    keepMapKey.current = plan.id;
     open(plan);
     await plans.refetch();
     return { plan, created: true };
@@ -1431,7 +1436,13 @@ export function Student({
                 </>
               )}
               <CurriculumMap
-                key={mode === "history" ? "history" : (draft?.id ?? "official")}
+                key={
+                  mode === "history"
+                    ? "history"
+                    : !draft || draft.id === keepMapKey.current
+                      ? "official"
+                      : draft.id
+                }
                 courses={visible}
                 allCourses={data.courses}
                 layout={mapLayout}

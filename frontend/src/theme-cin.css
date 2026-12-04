@@ -422,17 +422,17 @@ h2,
   .login-layout {
     padding-block: 40px;
   }
-  /* Texto no canto inferior esquerdo, a 24px das bordas como as logos. */
+  /* Texto perto do canto inferior esquerdo, com um respiro das bordas. */
   .login-story {
     /* Altura da janela (e não do painel, que pode ser mais alto que ela). */
     align-self: start;
     display: flex;
     flex-direction: column;
     justify-content: flex-end;
-    min-height: calc(100dvh - 64px);
+    min-height: calc(100dvh - 96px);
   }
   .login-headline {
-    margin-left: calc(-24px - max(0px, 50vw - 660px));
+    margin-left: calc(-8px - max(0px, 50vw - 660px) / 2);
   }
   .login-headline > p:last-child {
     margin-bottom: 0;

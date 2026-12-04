@@ -132,6 +132,21 @@ function Droppable({
   );
 }
 
+/** Posição na página pela cadeia de offsetParent: ignora transforms. */
+function layoutPosition(node: HTMLElement) {
+  let x = 0;
+  let y = 0;
+  for (
+    let e: HTMLElement | null = node;
+    e;
+    e = e.offsetParent as HTMLElement | null
+  ) {
+    x += e.offsetLeft;
+    y += e.offsetTop;
+  }
+  return { x, y };
+}
+
 function MovableCard({
   course,
   enabled,
@@ -331,23 +346,65 @@ export function CurriculumMap({
   // FLIP: guarda onde cada card estava (relativo à grade, que rola junto) e,
   // depois de cada renderização, faz quem mudou de lugar deslizar até o novo.
   const positions = useRef(new Map<string, { x: number; y: number }>());
+  /** Card recém-solto: pousa a partir de onde o ponteiro o deixou. */
+  const dropped = useRef<{
+    id: string;
+    x: number;
+    y: number;
+    at: number;
+  } | null>(null);
   useLayoutEffect(() => {
     const grid = gridRef.current;
     if (!grid) return;
     const origin = grid.getBoundingClientRect();
+    const base = layoutPosition(grid);
     const animate = motionAllowed();
     const next = new Map<string, { x: number; y: number }>();
     for (const [id, node] of nodes.current) {
       if (!grid.contains(node)) continue;
-      const box = node.getBoundingClientRect();
-      const here = { x: box.left - origin.left, y: box.top - origin.top };
+      // Posição de layout (sem o transform de um deslize em andamento).
+      const at = layoutPosition(node);
+      const here = { x: at.x - base.x, y: at.y - base.y };
       next.set(id, here);
-      const before = positions.current.get(id);
+      let before = positions.current.get(id);
+      let landing = false;
+      const drop = dropped.current;
+      if (drop?.id === id) {
+        // A troca de coluna pode chegar depois de outras renderizações (ao
+        // salvar): espera o card de fato mudar de lugar.
+        const moved =
+          !before ||
+          Math.abs(before.x - here.x) >= 2 ||
+          Math.abs(before.y - here.y) >= 2;
+        if (performance.now() - drop.at > 3000) dropped.current = null;
+        else if (!moved) continue;
+        else {
+          before = drop;
+          landing = true;
+          dropped.current = null;
+        }
+      }
       if (!animate || !before) continue;
+      if (
+        !landing &&
+        Math.abs(before.x - here.x) < 2 &&
+        Math.abs(before.y - here.y) < 2
+      )
+        continue;
+      // Se ainda desliza, parte de onde está na tela, sem salto.
+      const running = node.getAnimations().filter((a) => a.id === "flip");
+      if (running.length && !landing) {
+        const box = node.getBoundingClientRect();
+        before = { x: box.left - origin.left, y: box.top - origin.top };
+      }
+      running.forEach((a) => a.cancel());
       const dx = before.x - here.x;
       const dy = before.y - here.y;
       if (Math.abs(dx) < 2 && Math.abs(dy) < 2) continue;
-      const far = Math.abs(dx) > 40;
+      const far = !landing && Math.abs(dx) > 40;
+      // Quem muda de coluna é remontado: sem isto, a entrada em cascata o
+      // esconderia antes do deslize.
+      node.style.animation = "none";
       node.animate(
         [
           {
@@ -359,8 +416,9 @@ export function CurriculumMap({
           { transform: "none", filter: "none" },
         ],
         {
-          duration: far ? 720 : 380,
-          easing: "cubic-bezier(.2,.9,.25,1.15)",
+          id: "flip",
+          duration: landing ? 260 : far ? 560 : 320,
+          easing: "cubic-bezier(.22,1,.36,1)",
         },
       );
     }
@@ -391,6 +449,16 @@ export function CurriculumMap({
     if (!course || beforeId === id) return;
     if (period === null && course.type !== "elective") return;
     if (period !== null && (period > maxPeriod || period < minPeriod)) return;
+    const released = event.active.rect.current.translated;
+    const origin = gridRef.current?.getBoundingClientRect();
+    if (released && origin) {
+      dropped.current = {
+        id,
+        x: released.left - origin.left,
+        y: released.top - origin.top,
+        at: performance.now(),
+      };
+    }
     onMove?.(id, period, beforeId);
   }
 
