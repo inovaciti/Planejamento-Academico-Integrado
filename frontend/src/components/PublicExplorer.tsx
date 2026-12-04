@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { useSearchParams } from "react-router";
 import * as api from "../api";
-import type { Identity, PublicGrid, Status } from "../types";
+import type { Course, Identity, PublicGrid, Status } from "../types";
 import { CurriculumMap } from "./CurriculumMap";
 import { CourseDetails } from "./CourseDetails";
 import { ProgressSummary } from "./ProgressSummary";
@@ -15,6 +15,18 @@ const input =
 const button =
   "glass-button rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-medium hover:bg-slate-50";
 const validTerm = (term: string) => /^\d{4}\.[12]$/.test(term);
+
+/**
+ * Quem está no Nº período já cursou as obrigatórias dos períodos anteriores.
+ * Sem isso, avançar o período só empurraria a data de conclusão para frente,
+ * com os mesmos semestres restantes.
+ */
+const earlierMandatory = (courses: Course[], period: number) =>
+  courses
+    .filter(
+      (c) => c.type === "mandatory" && c.period !== null && c.period < period,
+    )
+    .map((c) => c.id);
 
 /** Grade navegável sem conta: as aprovações são hipotéticas e nada é gravado. */
 export function PublicExplorer({ identity }: { identity: Identity | null }) {
@@ -31,6 +43,8 @@ export function PublicExplorer({ identity }: { identity: Identity | null }) {
   const [grid, setGrid] = useState<PublicGrid | null>(null);
   const [period, setPeriod] = useState(1);
   const [startTerm, setStartTerm] = useState("");
+  // Aprovações assumidas pelo período atual (não são cliques do estudante).
+  const [assumed, setAssumed] = useState<Set<string>>(new Set());
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<Status | "all" | "critical">("all");
@@ -43,6 +57,9 @@ export function PublicExplorer({ identity }: { identity: Identity | null }) {
     setGrid(null);
     setSelectedId(null);
     setError("");
+    setPeriod(1);
+    setStartTerm("");
+    setAssumed(new Set());
     api
       .getPublicGrid(curriculumId)
       .then((result) => active && setGrid(result))
@@ -81,6 +98,22 @@ export function PublicExplorer({ identity }: { identity: Identity | null }) {
       setBusy(false);
     }
   }
+
+  /** Troca o período: as aprovações assumidas acompanham, as do estudante ficam. */
+  function changePeriod(next: number) {
+    if (!grid) return;
+    const earlier = earlierMandatory(grid.courses, next);
+    const own = grid.hypothetical_ids.filter((id) => !assumed.has(id));
+    setPeriod(next);
+    setAssumed(new Set(earlier));
+    void simulate({
+      current_period: next,
+      hypothetical_ids: [...new Set([...own, ...earlier])],
+    });
+  }
+  const ownApprovals = grid
+    ? grid.hypothetical_ids.filter((id) => !assumed.has(id)).length
+    : 0;
 
   const selected = grid?.courses.find((c) => c.id === selectedId);
   const visible =
@@ -162,10 +195,15 @@ export function PublicExplorer({ identity }: { identity: Identity | null }) {
             integralization={grid.integralization}
             forecast={grid.forecast}
             counts={[
-              {
-                label: "aprov. simuladas",
-                value: grid.hypothetical_ids.length,
-              },
+              ...(assumed.size
+                ? [
+                    {
+                      label: `aprovadas até o ${period - 1}º`,
+                      value: assumed.size,
+                    },
+                  ]
+                : []),
+              { label: "aprov. simuladas", value: ownApprovals },
             ]}
           />
           <div className="filter-bar mb-5 flex flex-wrap gap-3">
@@ -175,10 +213,7 @@ export function PublicExplorer({ identity }: { identity: Identity | null }) {
                 className={input}
                 value={period}
                 disabled={busy}
-                onChange={(e) => {
-                  setPeriod(Number(e.target.value));
-                  void simulate({ current_period: Number(e.target.value) });
-                }}
+                onChange={(e) => changePeriod(Number(e.target.value))}
               >
                 {Array.from({ length: 14 }, (_, i) => i + 1).map((p) => (
                   <option key={p} value={p}>
@@ -237,12 +272,17 @@ export function PublicExplorer({ identity }: { identity: Identity | null }) {
             <button
               type="button"
               className={button}
-              disabled={busy || !grid.hypothetical_ids.length}
-              onClick={() => void simulate({ hypothetical_ids: [] })}
+              disabled={busy || !ownApprovals}
+              onClick={() => void simulate({ hypothetical_ids: [...assumed] })}
             >
-              Limpar simulação ({grid.hypothetical_ids.length})
+              Limpar simulação ({ownApprovals})
             </button>
           </div>
+          <p className="toolbar-hint mb-5">
+            O período atual considera aprovadas as obrigatórias dos períodos
+            anteriores; ajuste card a card se você estiver atrasado. Informe o
+            ingresso para ver também o semestre previsto de conclusão.
+          </p>
           <div className="workspace-grid">
             <CurriculumMap
               key={curriculumId}
